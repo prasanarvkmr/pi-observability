@@ -1,0 +1,28 @@
+groups:
+  - name: pi-health
+    rules:
+      - alert: HighCpuTemperature
+        expr: node_hwmon_temp_celsius > 75 or node_thermal_zone_temp > 75
+        for: 5m
+        annotations:
+          summary: "Pi CPU temperature above 75C"
+      - alert: LowMemory
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 5m
+        annotations:
+          summary: "Less than 10% memory available"
+      - alert: LowDiskSpace
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.1
+        for: 10m
+        annotations:
+          summary: "Less than 10% disk free on {{ $labels.mountpoint }}"
+      - alert: HighCpuLoad
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 10m
+        annotations:
+          summary: "CPU above 90% for 10 minutes"
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
