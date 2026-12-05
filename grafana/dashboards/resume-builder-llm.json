@@ -1,0 +1,81 @@
+{
+  "title": "Resume Builder - LLM",
+  "uid": "resume-builder-llm",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": {
+    "list": [
+      { "name": "datasource", "label": "Loki", "type": "datasource", "query": "loki" },
+      {
+        "name": "container",
+        "label": "Container",
+        "type": "textbox",
+        "query": "resume_builder",
+        "current": { "text": "resume_builder", "value": "resume_builder" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Successful calls",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({container=\"$container\"} | json | outcome=\"ok\" [$__range]))", "queryType": "instant" }]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Failed attempts",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }, "overrides": [] },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({container=\"$container\"} | json | outcome!=\"\" | outcome!=\"ok\" [$__range]))", "queryType": "instant" }]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Rate limited (429)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({container=\"$container\"} | json | outcome=\"rate_limited\" [$__range]))", "queryType": "instant" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Fallbacks used",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "targets": [{ "refId": "A", "expr": "sum(count_over_time({container=\"$container\"} | json | event=\"llm_fallback_used\" [$__range]))", "queryType": "instant" }]
+    },
+    {
+      "id": 5, "type": "barchart", "title": "Attempts by model and outcome",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "options": { "orientation": "horizontal", "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "refId": "A", "expr": "sum by (model, outcome) (count_over_time({container=\"$container\"} | json | outcome!=\"\" [$__range]))", "queryType": "instant", "legendFormat": "{{model}} {{outcome}}" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Attempts over time by outcome",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" } } }, "overrides": [] },
+      "targets": [{ "refId": "A", "expr": "sum by (outcome) (count_over_time({container=\"$container\"} | json | outcome!=\"\" [$__auto]))", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Avg latency by model (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [{ "refId": "A", "expr": "avg by (model) (avg_over_time({container=\"$container\"} | json | outcome=\"ok\" | unwrap latency_ms [$__auto]))", "legendFormat": "{{model}}" }]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Tokens out by model",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "targets": [{ "refId": "A", "expr": "sum by (model) (sum_over_time({container=\"$container\"} | json | outcome=\"ok\" | unwrap tokens_out [$__auto]))", "legendFormat": "{{model}}" }]
+    },
+    {
+      "id": 9, "type": "logs", "title": "Failed attempts (latest)",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 21 },
+      "datasource": { "type": "loki", "uid": "${datasource}" },
+      "options": { "wrapLogMessage": true, "sortOrder": "Descending" },
+      "targets": [{ "refId": "A", "expr": "{container=\"$container\"} | json | outcome!=\"\" | outcome!=\"ok\"" }]
+    }
+  ]
+}
