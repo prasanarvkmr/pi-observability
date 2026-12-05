@@ -50,6 +50,12 @@ sum by (model) (count_over_time({container="resume_builder"} | json | outcome="m
 
 Replace `resume_builder` with the real container name (`docker ps`). Alloy mounts the Docker socket read-only; treat it as privileged.
 
+### Dashboard
+
+`grafana/dashboards/resume-builder-llm.json` shows successful/failed/429/fallback counts, attempts by model and outcome, latency and tokens per model, and the latest failures.
+The bundled Grafana loads it automatically. For your own Grafana: **Dashboards > New > Import > Upload JSON file**, then pick your Loki data source in the dropdown at the top.
+If the container is not named `resume_builder`, change the **container** box at the top of the dashboard.
+
 ## Roadmap
 
 1. Pi metrics (this)
