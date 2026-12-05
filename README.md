@@ -33,6 +33,23 @@ docker compose --profile grafana up -d
 
 Alert rules (temperature, memory, disk, CPU, target down) are visible in Prometheus > Alerts. Notifications (email/Telegram) are not configured yet.
 
+## Stage 2 - Container logs (Loki + Alloy)
+
+Alloy reads every Docker container's stdout via the Docker socket and ships it to Loki (14-day retention, localhost:3100).
+JSON log lines (resume_builder's) get a `level` label; everything else is parsed at query time.
+
+Add a Loki data source in your Grafana (`http://localhost:3100`), then in Explore try:
+
+```logql
+{container="resume_builder"} | json                                  # all app events
+{container="resume_builder"} | json | outcome != "ok"                # failed model attempts
+{container="resume_builder"} | json | outcome="rate_limited"         # 429s
+{container="resume_builder"} | json | event="llm_attempt_ok" | line_format "{{.step}} {{.model}} {{.latency_ms}}ms"
+sum by (model) (count_over_time({container="resume_builder"} | json | outcome="model_not_found" [24h]))
+```
+
+Replace `resume_builder` with the real container name (`docker ps`). Alloy mounts the Docker socket read-only; treat it as privileged.
+
 ## Roadmap
 
 1. Pi metrics (this)

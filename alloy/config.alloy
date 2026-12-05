@@ -1,0 +1,41 @@
+// Collects logs from all Docker containers and ships them to Loki.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.json_logs.receiver]
+}
+
+// Apps that log JSON lines (resume_builder) get "level" as a label.
+// Everything else (step, model, outcome, ...) is queried with `| json` in LogQL.
+loki.process "json_logs" {
+  stage.match {
+    selector = "{container=~\".+\"} |~ \"^\\\\{.*\\\\}$\""
+    stage.json {
+      expressions = { level = "level" }
+    }
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
